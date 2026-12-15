@@ -11,6 +11,10 @@ dataset bucket on Calcul Québec's Juno cloud:
 - **`cioos-ingest argo`** — mirrors Argo Canada profile NetCDF (the MEDS DAC
   tree at the Argo GDAC) on a daily schedule, publishes the `ARGO_MEDS`
   dataset.
+- **`cioos-ingest argo-eez`** — picks the floats of the other national Argo
+  DACs that have at least one profile in the Canadian EEZ (from the GDAC global
+  profile index), mirrors their whole-history profile NetCDF daily, publishes
+  the `ARGO_CANADA_EEZ` dataset.
 
 Each pipeline publishes its files to a configurable destination
 (`PUBLISH_URL`), defaulting to `s3://cioos-juno-buoy-data/datasets`.
@@ -23,15 +27,17 @@ Each pipeline publishes its files to a configurable destination
 | `eccc_buoy_parser` | `cioos-ingest eccc` — real-time AMQP consumer | — |
 | `meds_buoy_parser` | `cioos-ingest meds` — daily batch | — |
 | `argo_meds_parser` | `cioos-ingest argo` — daily batch | — |
+| `argo_eez_parser` | `cioos-ingest argo-eez` — daily batch | — |
 
-The three parser services share the single image built from the root
+The parser services share the single image built from the root
 `Dockerfile`; the per-service `command:` picks the pipeline.
 
 ```
-cioos-ingest eccc ──► ECCCbuoys/*.csv     ──┐
-cioos-ingest meds ──► MEDS_CSV/*.csv      ──┤  via PUBLISH_URL (fsspec)
-cioos-ingest argo ──► ARGO_MEDS/*_prof.nc ──┤
-                                            ▼
+cioos-ingest eccc     ──► ECCCbuoys/*.csv           ──┐
+cioos-ingest meds     ──► MEDS_CSV/*.csv            ──┤  via PUBLISH_URL (fsspec)
+cioos-ingest argo     ──► ARGO_MEDS/*_prof.nc       ──┤
+cioos-ingest argo-eez ──► ARGO_CANADA_EEZ/*_prof.nc ──┤
+                                                      ▼
                     s3://cioos-juno-buoy-data/datasets/<DATASET>/
                     (Ceph RADOS Gateway, objets.juno.calculquebec.ca)
 ```
@@ -55,6 +61,7 @@ daily cron. To populate immediately, trigger a run from the Prefect UI
 ```sh
 docker compose run --rm -e MEDS_RUN_NOW=1 -e MEDS_STATIONS=c44131 meds_buoy_parser
 docker compose run --rm -e ARGO_RUN_NOW=1 -e ARGO_FLOAT_LIMIT=2 argo_meds_parser
+docker compose run --rm -e ARGO_EEZ_RUN_NOW=1 -e ARGO_EEZ_FLOAT_LIMIT=2 argo_eez_parser
 ```
 
 Verify what landed in the bucket:
@@ -79,7 +86,7 @@ Local development (Python 3.12, packaged with `uv`, single `uv.lock`):
 
 ```sh
 uv sync --all-extras
-uv run pytest                          # offline tests (MEDS, Argo, ECCC, publish)
+uv run pytest                          # offline tests (MEDS, Argo, Argo EEZ, ECCC, publish)
 uv run cioos-ingest --help
 MEDS_RUN_NOW=1 MEDS_STATIONS=c44131 uv run cioos-ingest meds
 ```
@@ -102,7 +109,7 @@ the in-container values).
 | `AWS_ENDPOINT_URL` | `https://objets.juno.calculquebec.ca` | Juno S3 gateway |
 | `AWS_DEFAULT_REGION` | `us-east-1` | Placeholder; the gateway ignores it but SDKs require one |
 | `PUBLISH_URL` | `s3://cioos-juno-buoy-data/datasets` | Destination for published files (see below) |
-| `ECCC_PUBLISH_URL` / `MEDS_PUBLISH_URL` / `ARGO_PUBLISH_URL` | *(unset)* | Per-pipeline destination override |
+| `ECCC_PUBLISH_URL` / `MEDS_PUBLISH_URL` / `ARGO_PUBLISH_URL` / `ARGO_EEZ_PUBLISH_URL` | *(unset)* | Per-pipeline destination override |
 | `ECCC_DATASET_NAME` | `ECCCbuoys` | Dataset subdir/prefix at the destination |
 | `MEDS_DATASET_NAME` | `MEDS_CSV` | Dataset subdir/prefix at the destination |
 | `ARGO_DATASET_NAME` | `ARGO_MEDS` | Dataset subdir/prefix at the destination |
@@ -113,7 +120,13 @@ the in-container values).
 | `MEDS_STATIONS` | *(all)* | Station allowlist, e.g. `c46131,meds210` |
 | `ARGO_FLOATS` | *(unset)* | WMO allowlist, e.g. `4902674,4902530` |
 | `ARGO_FLOAT_LIMIT` | `0` | First N floats. `0` = all (~900 floats, ~2 GB) |
-| `ARGO_GDAC_URL` | `https://data-argo.ifremer.fr` | GDAC mirror; alt: `https://usgodae.org/pub/outgoing/argo` |
+| `ARGO_GDAC_URL` | `https://data-argo.ifremer.fr` | GDAC mirror; alt: `https://usgodae.org/pub/outgoing/argo` (both Argo pipelines) |
+| `ARGO_EEZ_DATASET_NAME` | `ARGO_CANADA_EEZ` | Dataset subdir/prefix at the destination |
+| `ARGO_EEZ_DATA_DIR` | `data` | Work dir |
+| `ARGO_EEZ_CRON` | `0 8 * * *` | Daily schedule |
+| `ARGO_EEZ_RUN_NOW` | *(unset)* | Run once and exit instead of serving |
+| `ARGO_EEZ_FLOATS` | *(unset)* | WMO allowlist |
+| `ARGO_EEZ_FLOAT_LIMIT` | `0` | First N floats. `0` = all (~420 floats) |
 
 Note that the code default in
 [`publish.py`](src/cioos_ingest/publish.py) is `file://./datasets` — the
