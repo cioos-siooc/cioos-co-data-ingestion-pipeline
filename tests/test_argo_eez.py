@@ -9,6 +9,7 @@ ARGO_TEST_NETWORK=1 also reads the real GDAC index (~60 MB).
 import os
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from cioos_ingest.argo import eez
@@ -26,6 +27,13 @@ def test_floats_in_region():
 def test_floats_in_region_keeps_meds_when_not_excluded():
     pairs = eez.floats_in_region(eez.read_index(FIXTURE), eez.load_polygon(), exclude_dacs=())
     assert ("meds", "4902674") in pairs
+
+
+def test_with_sprof():
+    sprof_index = pd.DataFrame({"file": ["coriolis/6902999/profiles/SD6902999_001.nc",
+                                         "aoml/7777777/profiles/SR7777777_001.nc"]})
+    pairs = [("aoml", "1900002"), ("bodc", "3901234"), ("coriolis", "6902999")]
+    assert eez.with_sprof(pairs, sprof_index) == [("coriolis", "6902999")]
 
 
 def test_group_by_dac():

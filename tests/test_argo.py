@@ -10,6 +10,7 @@ request returns 304-unchanged).
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -38,6 +39,28 @@ def test_select_floats():
     assert argo_download.select_floats(ids, wanted=["3900085", "9999999"]) == ["3900085"]
     assert argo_download.select_floats(ids, limit=3) == ids[:3]
     assert argo_download.select_floats(ids) == ids
+
+
+class _FakeSession:
+    def __init__(self, missing=()):
+        self.urls, self.missing = [], set(missing)
+
+    def get(self, url, headers=None, timeout=None):
+        self.urls.append(url)
+        resp = SimpleNamespace(status_code=404 if url in self.missing else 200,
+                               content=b"nc", headers={})
+        resp.raise_for_status = lambda: None
+        return resp
+
+
+def test_download_profiles_sprof_suffix(tmp_path):
+    base = "https://gdac"
+    missing = f"{base}/dac/aoml/2/2_Sprof.nc"
+    session = _FakeSession(missing=[missing])
+    got = argo_download.download_profiles(["1", "2"], tmp_path, base_url=base,
+                                          dac_path="dac/aoml", session=session, suffix="Sprof")
+    assert session.urls == [f"{base}/dac/aoml/1/1_Sprof.nc", missing]
+    assert got == [tmp_path / "1_Sprof.nc"]
 
 
 @pytest.mark.skipif(not os.environ.get("ARGO_TEST_NETWORK"),
