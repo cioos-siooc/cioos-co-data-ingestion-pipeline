@@ -13,9 +13,10 @@ dataset bucket on Calcul Québec's Juno cloud:
   dataset.
 - **`cioos-ingest argo-eez`** — picks the floats of the other national Argo
   DACs that have at least one profile in the Canadian EEZ (from the GDAC global
-  profile index), mirrors their whole-history profile NetCDF daily, publishes
-  the `ARGO_CANADA_EEZ` dataset, plus `ARGO_CANADA_EEZ_BGC` from the synthetic
-  (BGC) profile files of the floats that have one.
+  profile index), mirrors their whole-history `<WMO>_prof.nc` (and
+  `<WMO>_Sprof.nc` for BGC floats) daily, and publishes them under
+  `ARGO_CANADA_EEZ/` in the GDAC's `dac/<dac>/<WMO>/` layout. ERDDAP serves
+  them as `ARGO_CANADA_EEZ` and `ARGO_CANADA_EEZ_BGC`, split by file name.
 
 Each pipeline publishes its files to a configurable destination
 (`PUBLISH_URL`), defaulting to `s3://cioos-juno-buoy-data/datasets`.
@@ -37,8 +38,7 @@ The parser services share the single image built from the root
 cioos-ingest eccc     ──► ECCCbuoys/*.csv                ──┐
 cioos-ingest meds     ──► MEDS_CSV/*.csv                 ──┤  via PUBLISH_URL (fsspec)
 cioos-ingest argo     ──► ARGO_MEDS/*_prof.nc            ──┤
-cioos-ingest argo-eez ──► ARGO_CANADA_EEZ/*_prof.nc      ──┤
-                      └─► ARGO_CANADA_EEZ_BGC/*_Sprof.nc ──┤
+cioos-ingest argo-eez ──► ARGO_CANADA_EEZ/dac/**/*.nc    ──┤
                                                            ▼
                     s3://cioos-juno-buoy-data/datasets/<DATASET>/
                     (Ceph RADOS Gateway, objets.juno.calculquebec.ca)
@@ -123,8 +123,7 @@ the in-container values).
 | `ARGO_FLOATS` | *(unset)* | WMO allowlist, e.g. `4902674,4902530` |
 | `ARGO_FLOAT_LIMIT` | `0` | First N floats. `0` = all (~900 floats, ~2 GB) |
 | `ARGO_GDAC_URL` | `https://data-argo.ifremer.fr` | GDAC mirror; alt: `https://usgodae.org/pub/outgoing/argo` (both Argo pipelines) |
-| `ARGO_EEZ_DATASET_NAME` | `ARGO_CANADA_EEZ` | Dataset subdir/prefix at the destination |
-| `ARGO_EEZ_BGC_DATASET_NAME` | `ARGO_CANADA_EEZ_BGC` | Same, for the synthetic BGC files |
+| `ARGO_EEZ_DATASET_NAME` | `ARGO_CANADA_EEZ` | Dataset prefix at the destination (holds the GDAC `dac/` layout) |
 | `ARGO_EEZ_DATA_DIR` | `data` | Work dir |
 | `ARGO_EEZ_CRON` | `0 8 * * *` | Daily schedule |
 | `ARGO_EEZ_RUN_NOW` | *(unset)* | Run once and exit instead of serving |
