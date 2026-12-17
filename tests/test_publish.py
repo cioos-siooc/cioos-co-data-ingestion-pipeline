@@ -51,6 +51,18 @@ def test_publish_local_preserves_mtime(tmp_path, monkeypatch):
     assert dest.stat().st_mtime == pytest.approx(old)
 
 
+def test_publish_keeps_relative_paths_with_base(tmp_path, monkeypatch):
+    base = tmp_path / "data"
+    src = base / "dac" / "aoml" / "1" / "1_prof.nc"
+    src.parent.mkdir(parents=True)
+    src.write_text("nc")
+    for url in (f"file://{tmp_path}/out", "memory://pub-base"):
+        monkeypatch.setenv("PUBLISH_URL", url)
+        assert publish.publish_files([src], "DS", base=base) == 1
+        fs, root = fsspec.core.url_to_fs(url)
+        assert fs.cat_file(f"{root.rstrip('/')}/DS/dac/aoml/1/1_prof.nc") == b"nc"
+
+
 def test_skip_unchanged_local(tmp_path, monkeypatch):
     (src,) = _make_files(tmp_path, ["c.nc"])
     monkeypatch.setenv("PUBLISH_URL", f"file://{tmp_path}/out")
