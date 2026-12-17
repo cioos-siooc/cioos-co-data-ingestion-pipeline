@@ -87,7 +87,9 @@ def main(run_now=False):
     # Register a daily deployment and keep the container alive. The first run
     # happens at the next cron tick; trigger a run from the Prefect UI to
     # populate immediately.
-    meds_pipeline.serve(name="meds-daily", cron=CRON)
+    # pause_on_shutdown=False: a redeploy must not pause the schedule (serve()
+    # never resumes it on start); a pause set from the Prefect UI is kept.
+    meds_pipeline.serve(name="meds-daily", cron=CRON, pause_on_shutdown=False)
 
 
 if __name__ == "__main__":

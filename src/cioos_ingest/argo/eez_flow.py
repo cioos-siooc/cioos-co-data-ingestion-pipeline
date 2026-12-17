@@ -88,7 +88,9 @@ def main(run_now=False):
     if run_now or os.environ.get("ARGO_EEZ_RUN_NOW"):
         argo_eez_pipeline()
         return
-    argo_eez_pipeline.serve(name="argo-eez-daily", cron=CRON)
+    # pause_on_shutdown=False: a redeploy must not pause the schedule (serve()
+    # never resumes it on start); a pause set from the Prefect UI is kept.
+    argo_eez_pipeline.serve(name="argo-eez-daily", cron=CRON, pause_on_shutdown=False)
 
 
 if __name__ == "__main__":
