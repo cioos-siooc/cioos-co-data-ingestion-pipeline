@@ -65,13 +65,15 @@ def select_floats(float_ids, wanted=None, limit=None):
 
 
 def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
-                      session=None, logger=None):
+                      session=None, logger=None, suffix="prof", float_dirs=False):
     """
-    Mirror each float's aggregated ``<WMO>_prof.nc`` into ``nc_dir``.
+    Mirror each float's aggregated ``<WMO>_<suffix>.nc`` into ``nc_dir``
+    (``prof`` = core profiles, ``Sprof`` = synthetic BGC profiles); with
+    ``float_dirs``, into ``nc_dir/<WMO>/`` as on the GDAC.
 
     Conditional GETs (If-Modified-Since keyed on the local file's mtime) make
     re-runs cheap; the server's Last-Modified is copied onto the local file so
-    the next run's header is right. Floats without a ``_prof.nc`` (404) are
+    the next run's header is right. Floats without the file (404) are
     skipped with a warning. Returns the list of local Paths present after the run.
     """
     session = session or requests
@@ -80,8 +82,10 @@ def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
 
     local_paths = []
     for wmo in float_ids:
-        url = f"{base_url.rstrip('/')}/{dac_path}/{wmo}/{wmo}_prof.nc"
-        dest = nc_dir / f"{wmo}_prof.nc"
+        name = f"{wmo}_{suffix}.nc"
+        url = f"{base_url.rstrip('/')}/{dac_path}/{wmo}/{name}"
+        dest = nc_dir / wmo / name if float_dirs else nc_dir / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
         headers = {}
         if dest.exists():
             headers["If-Modified-Since"] = formatdate(dest.stat().st_mtime, usegmt=True)
@@ -90,19 +94,19 @@ def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
             resp = session.get(url, headers=headers, timeout=300)
         except requests.RequestException as exc:
             if logger:
-                logger.warning(f"⚠️ Failed to fetch {wmo}_prof.nc: {exc}")
+                logger.warning(f"⚠️ Failed to fetch {name}: {exc}")
             if dest.exists():
                 local_paths.append(dest)
             continue
 
         if resp.status_code == 304:
             if logger:
-                logger.debug(f"↳ unchanged: {wmo}_prof.nc")
+                logger.debug(f"↳ unchanged: {name}")
             local_paths.append(dest)
             continue
         if resp.status_code == 404:
             if logger:
-                logger.warning(f"⚠️ No _prof.nc for float {wmo} (404), skipping")
+                logger.warning(f"⚠️ No {name} (404), skipping")
             continue
         resp.raise_for_status()
 
@@ -115,9 +119,9 @@ def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
             except (TypeError, ValueError):
                 pass
         if logger:
-            logger.info(f"📥 downloaded: {wmo}_prof.nc ({len(resp.content)} bytes)")
+            logger.info(f"📥 downloaded: {name} ({len(resp.content)} bytes)")
         local_paths.append(dest)
 
     if logger:
-        logger.info(f"Mirrored {len(local_paths)} float profile file(s) into {nc_dir}")
+        logger.info(f"Mirrored {len(local_paths)} float {suffix} file(s) into {nc_dir}")
     return local_paths

@@ -99,5 +99,28 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Argo floats from other national DACs (AOML, Coriolis, BODC, ...) with at
+  # least one profile in the Canadian EEZ, picked daily from the GDAC global
+  # profile index and published whole as ARGO_CANADA_EEZ/dac/<dac>/<WMO>/ (~420 floats).
+  argo_eez_parser:
+    build: .
+    image: cioos-ingest:local
+    command: ["cioos-ingest", "argo-eez"]
+    volumes:
+      - ./data/argo_eez:/app/data
+    environment:
+      - PREFECT_API_URL=http://prefect:4200/api
+      - PUBLISH_URL=${PUBLISH_URL:-s3://cioos-juno-buoy-data/datasets}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_ENDPOINT_URL=${AWS_ENDPOINT_URL:-https://objets.juno.calculquebec.ca}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+      - ARGO_EEZ_CRON=0 8 * * *
+      # - ARGO_EEZ_FLOAT_LIMIT=5   # optional: first N floats (0/unset = all)
+    depends_on:
+      prefect:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   prefect_data:
