@@ -101,7 +101,7 @@ services:
 
   # Argo floats from other national DACs (AOML, Coriolis, BODC, ...) with at
   # least one profile in the Canadian EEZ, picked daily from the GDAC global
-  # profile index and published whole as ARGO_CANADA_EEZ (~420 floats).
+  # profile index and published whole as ARGO_CANADA_EEZ/dac/<dac>/<WMO>/ (~420 floats).
   argo_eez_parser:
     build: .
     image: cioos-ingest:local

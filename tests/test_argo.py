@@ -63,6 +63,14 @@ def test_download_profiles_sprof_suffix(tmp_path):
     assert got == [tmp_path / "1_Sprof.nc"]
 
 
+def test_download_profiles_float_dirs(tmp_path):
+    got = argo_download.download_profiles(["1"], tmp_path, base_url="https://gdac",
+                                          dac_path="dac/aoml", session=_FakeSession(),
+                                          float_dirs=True)
+    assert got == [tmp_path / "1" / "1_prof.nc"]
+    assert got[0].read_bytes() == b"nc"
+
+
 @pytest.mark.skipif(not os.environ.get("ARGO_TEST_NETWORK"),
                     reason="set ARGO_TEST_NETWORK=1 for the live GDAC round trip")
 def test_network_round_trip(tmp_path):

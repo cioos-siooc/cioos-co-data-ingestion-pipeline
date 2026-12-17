@@ -65,10 +65,11 @@ def select_floats(float_ids, wanted=None, limit=None):
 
 
 def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
-                      session=None, logger=None, suffix="prof"):
+                      session=None, logger=None, suffix="prof", float_dirs=False):
     """
     Mirror each float's aggregated ``<WMO>_<suffix>.nc`` into ``nc_dir``
-    (``prof`` = core profiles, ``Sprof`` = synthetic BGC profiles).
+    (``prof`` = core profiles, ``Sprof`` = synthetic BGC profiles); with
+    ``float_dirs``, into ``nc_dir/<WMO>/`` as on the GDAC.
 
     Conditional GETs (If-Modified-Since keyed on the local file's mtime) make
     re-runs cheap; the server's Last-Modified is copied onto the local file so
@@ -83,7 +84,8 @@ def download_profiles(float_ids, nc_dir, base_url=GDAC_URL, dac_path=DAC_PATH,
     for wmo in float_ids:
         name = f"{wmo}_{suffix}.nc"
         url = f"{base_url.rstrip('/')}/{dac_path}/{wmo}/{name}"
-        dest = nc_dir / name
+        dest = nc_dir / wmo / name if float_dirs else nc_dir / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
         headers = {}
         if dest.exists():
             headers["If-Modified-Since"] = formatdate(dest.stat().st_mtime, usegmt=True)

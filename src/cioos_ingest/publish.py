@@ -62,10 +62,13 @@ def _is_s3(fs):
     return bool({"s3", "s3a"}.intersection(protocol))
 
 
-def publish_files(srcs, dataset, *, pipeline=None, skip_unchanged=False, logger=None):
+def publish_files(srcs, dataset, *, pipeline=None, skip_unchanged=False, logger=None,
+                  base=None):
     """
     Copy local files into ``<destination>/<dataset>/`` and return how many
-    source files were handled (copied or already up to date).
+    source files were handled (copied or already up to date). With ``base``,
+    each file keeps its path relative to that local directory (subdirectories
+    included); otherwise only its name.
 
     On a local destination, copies preserve mtimes (``shutil.copy2``), which
     the pipelines' conditional-GET mirroring relies on. Object storage cannot
@@ -93,10 +96,13 @@ def publish_files(srcs, dataset, *, pipeline=None, skip_unchanged=False, logger=
     total = copied = 0
     for src in srcs:
         src = Path(src)
-        dest = f"{dest_dir}/{src.name}"
+        rel = src.relative_to(base).as_posix() if base is not None else src.name
+        dest = f"{dest_dir}/{rel}"
         total += 1
         if skip_unchanged and _unchanged(fs, src, dest):
             continue
+        if "/" in rel and not _is_s3(fs):
+            fs.makedirs(dest.rsplit("/", 1)[0], exist_ok=True)
         if local:
             shutil.copy2(src, dest)
         else:
